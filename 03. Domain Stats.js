@@ -281,42 +281,54 @@ function epochToDate(microSecondsEpoch) {
     return new Date(milliSecondsEpoch).toISOString();
 }
 
-function listFilesSharedDomain() 
-{
+function listFilesSharedDomain() {
   const query = `
-                SELECT DISTINCT id, owner.user.email, title, mime_type, p.allow_file_discovery, p.permission_id,p.domain, p.email AS shared_with
-                FROM \`${PROJECT_ID}.${DATASET_ID}.${TABLE_ID}\`,
-                UNNEST(access.permissions) AS p
-                WHERE EXISTS (
-                               SELECT *
-                              FROM UNNEST(access.permissions) AS permission
-                WHERE permission.type = "DOMAIN")
-                `;
+    SELECT DISTINCT 
+      id, 
+      owner.user.email, 
+      title, 
+      mime_type, 
+      p.allow_file_discovery, 
+      p.permission_id,
+      p.domain, 
+      p.email AS shared_with
+    FROM \`${PROJECT_ID}.${DATASET_ID}.${TABLE_ID}\`,
+    UNNEST(access.permissions) AS p
+    WHERE EXISTS (
+      SELECT 1
+      FROM UNNEST(access.permissions) AS permission
+      WHERE UPPER(permission.type) = 'DOMAIN'
+    )
+  `;
+  
   const options = {
     query: query,
     useLegacySql: false // Use standard SQL
   };
-  const queryResults = BigQuery.Jobs.query(options, PROJECT_ID);
-  const resultCount = queryResults.getTotalRows();
-  console.log(resultCount);
-  const resultSchema = queryResults.getSchema();
-  const rows = queryResults.getRows();
-  var resultValues = new Array(resultCount);
-  var tableRows = queryResults.getRows();
-  console.log(tableRows.length)
   
-  // Iterate through query results
-  for (var i = 0; i < tableRows.length; i++) 
-  {
-    var cols = tableRows[i].getF();
-    resultValues[i] = new Array(cols.length);
-    // For each column, add values to the result array
-    for (var j = 0; j < cols.length; j++) {
-      resultValues[i][j] = cols[j].getV();
-    }
-  } 
-  header = ["id", "owner.user.email", "title", "mime_type", "allow file discovery", "permission_ID","domain","shared with"];
+  const queryResults = BigQuery.Jobs.query(options, PROJECT_ID);
+  const resultCount = parseInt(queryResults.getTotalRows(), 10) || 0;
+  console.log(`listFilesSharedDomain total rows: ${resultCount}`);
+  
+  const resultValues = [];
+  const tableRows = queryResults.getRows();
+  
+  // SAFE CHECK: Ensure tableRows is actually defined before accessing .length
+  if (tableRows && tableRows.length > 0) {
+    for (let i = 0; i < tableRows.length; i++) {
+      const cols = tableRows[i].getF();
+      const rowValues = [];
+      
+      for (let j = 0; j < cols.length; j++) {
+        rowValues.push(cols[j].getV());
+      }
+      resultValues.push(rowValues);
+    } 
+  }
+  
+  // Safely prepend the header row even if the results are empty
+  const header = ["id", "owner.user.email", "title", "mime_type", "allow file discovery", "permission_ID", "domain", "shared with"];
   resultValues.unshift(header);
+  
   return resultValues;
 }
-

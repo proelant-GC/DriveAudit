@@ -1,21 +1,22 @@
 const MASTER_SHEET_ID = "12CZSOW7uYJOyd2rnsbSIl8ikFfk123fITM0RwcGHXJc";
-const PROJECT_ID = 'gws-drive-inventory-491810'; // Replace 'your_project_id' with your actual Google Cloud project ID
-const DATASET_ID = 'gws_drive_inventory'; // Replace 'your_dataset_id' with your actual BigQuery dataset ID
-const TABLE_ID = 'inventory';  // Replace 'your_table_id' with your actual BigQuery table ID
-const DLP_RULES_MAX_PROCESS_DATE = "2026-01-01"; //Date up untill the DLP rules will be examinded for the reporting
+const PROJECT_ID = 'gws-drive-inventory-491810'; 
+const DATASET_ID = 'gws_drive_inventory'; 
+const TABLE_ID = 'inventory';  
+const DLP_RULES_MAX_PROCESS_DATE = "2026-01-01"; 
+const DLP_RULE_PREFIX = "DP"; // ADDED: Prefix used to filter DLP rules in logs
 const LABEL_S1 = "S1 - Zeer Vertrouwelijk";
 const LABEL_S2 = "S2 - Vertrouwelijk";
 const LABEL_S3 = "S3 - Intern";
 const LABEL_S4 = "S4 - Publiek";
 const INTERNAL_DOMAINS = ["laurens.nl","thuiszorgrotterdam.nl","dignusfriends.nl","laurenshoreca.nl","sv.laurens.nl"];
 const START_TIME = new Date().getTime();
-const MAX_RUNTIME_MS = 25 * 60 * 1000; // 25-minute safety buffer
+const MAX_RUNTIME_MS = 25 * 60 * 1000; 
 const FONT_FAMILY = 'Roboto Mono';
 const LOG_STR = 'Logs';
 
 
 function onOpen() {
-  var ui = SpreadsheetApp.getUi();
+  const ui = SpreadsheetApp.getUi();
   ui.createMenu('🛡️ Drive Audit')
     .addSubMenu(
       ui.createMenu('🔍 File Searches')
@@ -50,11 +51,7 @@ function onOpen() {
     .addToUi();
 }
 
-/**
- * Wrapper to trigger the parameterized function from the UI
- */
 function runFormatOnActive() {
-  const ss = SpreadsheetApp.openById(MASTER_SHEET_ID);
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   console.log(sheet.getSheetName());
   processLargeSheet(sheet);

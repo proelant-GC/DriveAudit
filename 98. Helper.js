@@ -1,54 +1,36 @@
-function epochToDate(epoch) 
-{
-  // Ensure epoch is a number
+function epochToDate(epoch) {
   epoch = Number(epoch);
-  // Check if epoch is in seconds or milliseconds
-  if (epoch < 10000000000) { // Assuming timestamps after year 2286 will be in milliseconds
-    epoch *= 1000; // Convert seconds to milliseconds
+  if (epoch < 10000000000) { 
+    epoch *= 1000; 
   }
   return new Date(epoch);
 }
 
-
-
-
-function testEpoch()
-{
-  var date = epochToDate(1471423027.524) 
-  var debug = true;
+function testEpoch() {
+  const date = epochToDate(1471423027.524); 
+  const debug = true;
 }
 
-function isValidEmail(email) 
-{
-  // Use a regular expression to validate the email format
-  var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; 
+function isValidEmail(email) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; 
   return emailRegex.test(email);
 }
 
-function isValidDate(dateString) 
-{
-  var regex = /^\d{4}-\d{2}-\d{2}$/;  
-  if (!regex.test(dateString)) 
-  {
-    return false;
-  }
-  var parts = dateString.split('-');
-  var year = parseInt(parts[0], 10);
-  var month = parseInt(parts[1], 10);
-  var day = parseInt(parts[2], 10);
-  if (month < 1 || month > 12 || day < 1 || day > 31) 
-  {
-    return false;
-  }
-  var date = new Date(year, month - 1, day);
-  if (date.getFullYear() !== year || date.getMonth() + 1 !== month || date.getDate() !== day) 
-  {
-    return false;
-  }
-  if (date >= new Date())
-  {
-    return false;
-  }
+function isValidDate(dateString) {
+  const regex = /^\d{4}-\d{2}-\d{2}$/;  
+  if (!regex.test(dateString)) return false;
+  
+  const parts = dateString.split('-');
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10);
+  const day = parseInt(parts[2], 10);
+  
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() + 1 !== month || date.getDate() !== day) return false;
+  if (date >= new Date()) return false;
+  
   return true;
 }                     
 
@@ -66,12 +48,42 @@ function applyManualBanding(sheet, startRow, batchSize, lastCol) {
   
   for (let r = 0; r < batchSize; r++) {
     const rowNum = startRow + r;
-    // Even rows = light purple tint, Odd rows = White
     const color = (rowNum % 2 === 0) ? "#f3f4ff" : "#ffffff";
-    
-    // Create a row of identical colors to fill the width
     colorArray.push(new Array(lastCol).fill(color));
   }
   
   sheet.getRange(startRow, 1, batchSize, lastCol).setBackgrounds(colorArray);
+}
+
+/**
+ * Central Helper function to run a BigQuery query and wait for completion.
+ * @param {string} query - The SQL query string.
+ * @returns {Array} An array of row objects from the query result.
+ */
+function runQuery_(query) {
+  const options = { query: query, useLegacySql: false };
+  let queryResults = BigQuery.Jobs.query(options, PROJECT_ID);
+  const jobId = queryResults.getJobReference().getJobId();
+
+  let sleepTimeMs = 500;
+  while (!queryResults.getJobComplete()) {
+    Utilities.sleep(sleepTimeMs);
+    sleepTimeMs *= 2;
+    queryResults = BigQuery.Jobs.getQueryResults(PROJECT_ID, jobId);
+  }
+
+  return queryResults.getRows();
+}
+
+/**
+ * Converts a microsecond timestamp string to a full ISO 8601 date string.
+ * @param {string} micros - The timestamp in microseconds as a string.
+ * @returns {string} The formatted ISO date string (e.g., "2023-10-27T10:00:00.000Z").
+ */
+function microsToISOString_(micros) {
+  if (!micros) {
+    return null;
+  }
+  const millis = Number(micros) / 1000;
+  return new Date(millis).toISOString();
 }

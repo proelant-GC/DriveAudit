@@ -1,10 +1,6 @@
 /**
  * DLP Rule Reporter - Full Implementation
  * Processes action_complete and label_field_value_changed events.
- * * Instructions:
- * 1. Run resetDlpEnvironment()
- * 2. Run setupDlpTrigger()
- * 3. (Optional) Run runDlpAuditJob() to start immediately
  */
 
 function runDlpAuditJob() {
@@ -12,7 +8,6 @@ function runDlpAuditJob() {
   const SAFETY_LIMIT_MS = 22 * 60 * 1000; 
   const props = PropertiesService.getScriptProperties();
   
-  // Parse the cutoff date from the global parameter
   const cutoffDate = new Date(DLP_RULES_MAX_PROCESS_DATE).getTime();
 
   setupBqTable();
@@ -34,7 +29,6 @@ function runDlpAuditJob() {
       const activities = response.items || [];
       const bqRows = [];
 
-      // Progress Heartbeat
       if (activities.length > 0) {
         const currentLogTime = activities[0].id.time;
         console.log(`[Page ${pageCounter}] Currently processing events from: ${currentLogTime}`);
@@ -43,14 +37,12 @@ function runDlpAuditJob() {
       for (let activity of activities) {
         const logTime = new Date(activity.id.time).getTime();
         
-        // STOP if the log is older than your global limit
         if (logTime < cutoffDate) {
           reachedCutoff = true;
           break; 
         }
 
         (activity.events || []).forEach(event => {
-          // Filter for specific label-adjustment events
           if (event.name === 'action_complete' || event.name === 'label_field_value_changed') {
             let ruleName = '', fileId = '';
             (event.parameters || []).forEach(p => {
@@ -82,7 +74,6 @@ function runDlpAuditJob() {
 
       pageToken = response.nextPageToken;
       
-      // Save progress and stop if nearing 22 mins to avoid crash
       if (Date.now() - startTime > SAFETY_LIMIT_MS) {
         if (pageToken) props.setProperty('DLP_NEXT_PAGE', pageToken);
         props.setProperty('DLP_TOTAL_COUNT', totalProcessed.toString());
@@ -92,19 +83,16 @@ function runDlpAuditJob() {
 
     } while (pageToken);
 
-    // Finalize process
     console.log(`COMPLETED: No more logs to process. Total records found: ${totalProcessed}`);
     props.deleteProperty('DLP_NEXT_PAGE');
     props.deleteProperty('DLP_TOTAL_COUNT');
     generateFinalReport();
-    removeDlpTrigger(); // Automatically kill the recurring task
+    removeDlpTrigger(); 
 
   } catch (err) {
     console.error("Runtime error: " + err.message);
   }
 }
-
-// --- BigQuery & Spreadsheet Helpers ---
 
 function setupBqTable() {
   try {
@@ -163,12 +151,11 @@ function generateFinalReport() {
   }
   
   sheet.getRange(1, 1, output.length, output[0].length).setValues(output);
-  sheet.getRange(1, 1, 1, 2).setFontWeight('bold').setBackground('#f3f3f3');
-  sheet.autoResizeColumns(1, 2);
+  
+  processLargeSheet(sheet); // Standardized formatting replaces manual styling
+  
   console.log("Spreadsheet 'DLP Rule Report' updated successfully.");
 }
-
-// --- Trigger & Environment Management ---
 
 function setupDlpTrigger() {
   const functionName = 'runDlpAuditJob';
@@ -194,11 +181,9 @@ function removeDlpTrigger() {
 function resetDlpEnvironment() {
   const props = PropertiesService.getScriptProperties();
   
-  // Clear Properties
   props.deleteProperty('DLP_NEXT_PAGE');
   props.deleteProperty('DLP_TOTAL_COUNT');
   
-  // Delete BQ Table
   try {
     BigQuery.Tables.remove(PROJECT_ID, DATASET_ID, TABLE_ID);
     console.log(`BigQuery table ${TABLE_ID} deleted.`);
@@ -206,7 +191,6 @@ function resetDlpEnvironment() {
     console.log("BigQuery table did not exist.");
   }
   
-  // Clear Spreadsheet status
   const ss = SpreadsheetApp.openById(MASTER_SHEET_ID);
   let sheet = ss.getSheetByName('DLP Rule Report');
   if (sheet) {

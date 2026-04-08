@@ -30,21 +30,40 @@ function processLargeSheet(sheet) {
         logAction(`Pruned ${maxRows - lastRow} empty rows from bottom.`);
       }
 
-      // 3. Global Styles
+      // 3. Freeze Header Row
+      sheet.setFrozenRows(1);
+
+      // 4. Global Styles - Set Font, Alignment, and temporarily CLIP for resizing
       const dataRange = sheet.getRange(1, 1, lastRow, lastCol);
-      dataRange.setFontFamily(FONT_FAMILY);
+      dataRange.setFontFamily(FONT_FAMILY)
+               .setVerticalAlignment('top')
+               .setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP); 
       
-      // 4. Header Styling
+      // 5. Header Styling
       const header = sheet.getRange(1, 1, 1, lastCol);
       header.setFontWeight("bold")
-            .setBackground('#6d9eeb') // Deep Purple/Blue Header
+            .setBackground('#6d9eeb') 
             .setFontColor('#ffffff');
       
+      // 6. Column Sizing (Auto-resize unwrapped text, then cap)
       sheet.autoResizeColumns(1, lastCol);
+      
+      // Enforce minimum and maximum widths
+      for (let col = 1; col <= lastCol; col++) {
+        const width = sheet.getColumnWidth(col);
+        if (width > 750) {
+          sheet.setColumnWidth(col, 750);
+        } else if (width < 150) {
+          sheet.setColumnWidth(col, 150); // Prevents columns from becoming unreadably narrow
+        }
+      }
+
+      // 7. Apply WRAP strategy AFTER sizing is locked in
+      dataRange.setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
     }
 
     // --- PHASE B: Manual Zebra Striping ---
-    const CHUNK_SIZE = 1500; // Increased chunk size for efficiency
+    const CHUNK_SIZE = 1500; 
     for (let i = (startRow === 1 ? 2 : startRow); i <= lastRow; i += CHUNK_SIZE) {
       
       if ((new Date().getTime() - START_TIME) > MAX_RUNTIME_MS) {

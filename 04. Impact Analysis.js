@@ -147,8 +147,8 @@ function getFilesByDomainAndDCL(domain, dclLabel) {
 /**
  * Retrieves file records shared with a specific domain that also have external permissions.
  */
-function getFilesByDomainWithExternalShares(domain, internalDomains) {
-  const internalDomainsString = internalDomains.map(d => `'${d}'`).join(', ');
+function getFilesByDomainWithExternalShares(domain, excludedDomains) {
+  const excludedStr = excludedDomains.map(d => `'${d}'`).join(', ');
   const query = `
     SELECT
         t.id,
@@ -164,7 +164,7 @@ function getFilesByDomainWithExternalShares(domain, internalDomains) {
             ARRAY(
                 SELECT p_ext.email
                 FROM UNNEST(t.access.permissions) p_ext
-                WHERE p_ext.domain IS NOT NULL AND p_ext.domain NOT IN (${internalDomainsString})
+                WHERE p_ext.domain IS NOT NULL AND p_ext.domain NOT IN (${excludedStr})
             ), ', '
         ) AS External_Permissions
     FROM
@@ -217,10 +217,9 @@ function getFilesByDomainWithExternalShares(domain, internalDomains) {
 /**
  * Finds files with the 'S3 - Internal Use' label that are shared with external accounts.
  */
-function findInternalFilesSharedExternally() {
+function findInternalFilesSharedExternally(excludedDomains) {
   const dclLabel = LABEL_S3;
-  const internalDomains = INTERNAL_DOMAINS;
-  const domainList = internalDomains.map(d => `'${d}'`).join(', ');
+  const excludedStr = excludedDomains.map(d => `'${d}'`).join(', ');
 
   const query = `
     SELECT
@@ -247,11 +246,11 @@ function findInternalFilesSharedExternally() {
         AND p.role != 'owner'
         AND (
             p.type = 'anyone' 
-            OR (p.domain IS NOT NULL AND p.domain NOT IN (${domainList})) 
+            OR (p.domain IS NOT NULL AND p.domain NOT IN (${excludedStr})) 
             OR (
                 p.email IS NOT NULL
                 AND REGEXP_CONTAINS(p.email, r'@') 
-                AND SPLIT(p.email, '@')[SAFE_OFFSET(1)] NOT IN (${domainList})
+                AND SPLIT(p.email, '@')[SAFE_OFFSET(1)] NOT IN (${excludedStr})
             )
         )
   `;
@@ -283,5 +282,244 @@ function findInternalFilesSharedExternally() {
   }
   
   console.log(`Found ${resultValues.length - 1} instances of internal files shared externally.`);
+  return resultValues;
+}
+
+/**
+ * Finds files with the 'S1 - Zeer Vertrouwelijk' label that are shared with external accounts.
+ */
+function findS1FilesSharedExternally(excludedDomains) {
+  const dclLabel = LABEL_S1;
+  const excludedStr = excludedDomains.map(d => `'${d}'`).join(', ');
+
+  const query = `
+    SELECT
+        t.id AS file_id,
+        t.title,
+        t.owner.user.email AS owner_email,
+        t.mime_type,
+        t.create_time_micros,
+        p.type AS permission_type,
+        p.role AS permission_role,
+        p.email AS shared_with_email,
+        p.domain AS shared_with_domain
+    FROM
+        \`${PROJECT_ID}.${DATASET_ID}.${TABLE_ID}\` AS t,
+        UNNEST(t.access.permissions) AS p
+    WHERE
+        t.trashed = FALSE
+        AND t.mime_type NOT IN ('application/vnd.google-apps.folder', 'application/vnd.google-apps.shortcut')
+        AND EXISTS (
+            SELECT 1
+            FROM UNNEST(t.applied_labels) AS l, UNNEST(l.field_values) AS fv
+            WHERE fv.selection_value.display_name = '${dclLabel}'
+        )
+        AND p.role != 'owner'
+        AND (
+            p.type = 'anyone' 
+            OR (p.domain IS NOT NULL AND p.domain NOT IN (${excludedStr})) 
+            OR (
+                p.email IS NOT NULL
+                AND REGEXP_CONTAINS(p.email, r'@') 
+                AND SPLIT(p.email, '@')[SAFE_OFFSET(1)] NOT IN (${excludedStr})
+            )
+        )
+  `;
+
+  const queryResultRows = runQuery_(query); 
+  if (!queryResultRows) {
+    console.log("No data returned from query. No externally shared internal files found.");
+    return [["File ID", "File Title", "Owner", "MIME Type", "Creation Time ISO", "Share Type", "Share Role", "Shared With Email", "Shared With Domain"]];
+  }
+
+  const resultValues = [];
+  const header = ["File ID", "File Title", "Owner", "MIME Type", "Creation Time ISO", "Share Type", "Share Role", "Shared With Email", "Shared With Domain"];
+  resultValues.push(header); 
+
+  for (const row of queryResultRows) {
+    const cols = row.getF();
+    const processedRow = [
+      cols[0].getV(), 
+      cols[1].getV(), 
+      cols[2].getV(), 
+      cols[3].getV(), 
+      microsToISOString_(cols[4].getV()), 
+      cols[5].getV(), 
+      cols[6].getV(), 
+      cols[7].getV(), 
+      cols[8].getV()  
+    ];
+    resultValues.push(processedRow);
+  }
+  
+  console.log(`Found ${resultValues.length - 1} instances of internal files shared externally.`);
+  return resultValues;
+}
+
+/**
+ * Finds files with the 'S2 - Vertrouwelijk' label that are shared with external accounts.
+ */
+function findS2FilesSharedExternally(excludedDomains) {
+  const dclLabel = LABEL_S2;
+  const excludedStr = excludedDomains.map(d => `'${d}'`).join(', ');
+
+  const query = `
+    SELECT
+        t.id AS file_id,
+        t.title,
+        t.owner.user.email AS owner_email,
+        t.mime_type,
+        t.create_time_micros,
+        p.type AS permission_type,
+        p.role AS permission_role,
+        p.email AS shared_with_email,
+        p.domain AS shared_with_domain
+    FROM
+        \`${PROJECT_ID}.${DATASET_ID}.${TABLE_ID}\` AS t,
+        UNNEST(t.access.permissions) AS p
+    WHERE
+        t.trashed = FALSE
+        AND t.mime_type NOT IN ('application/vnd.google-apps.folder', 'application/vnd.google-apps.shortcut')
+        AND EXISTS (
+            SELECT 1
+            FROM UNNEST(t.applied_labels) AS l, UNNEST(l.field_values) AS fv
+            WHERE fv.selection_value.display_name = '${dclLabel}'
+        )
+        AND p.role != 'owner'
+        AND (
+            p.type = 'anyone' 
+            OR (p.domain IS NOT NULL AND p.domain NOT IN (${excludedStr})) 
+            OR (
+                p.email IS NOT NULL
+                AND REGEXP_CONTAINS(p.email, r'@') 
+                AND SPLIT(p.email, '@')[SAFE_OFFSET(1)] NOT IN (${excludedStr})
+            )
+        )
+  `;
+
+  const queryResultRows = runQuery_(query); 
+  if (!queryResultRows) {
+    console.log("No data returned from query. No externally shared internal files found.");
+    return [["File ID", "File Title", "Owner", "MIME Type", "Creation Time ISO", "Share Type", "Share Role", "Shared With Email", "Shared With Domain"]];
+  }
+
+  const resultValues = [];
+  const header = ["File ID", "File Title", "Owner", "MIME Type", "Creation Time ISO", "Share Type", "Share Role", "Shared With Email", "Shared With Domain"];
+  resultValues.push(header); 
+
+  for (const row of queryResultRows) {
+    const cols = row.getF();
+    const processedRow = [
+      cols[0].getV(), 
+      cols[1].getV(), 
+      cols[2].getV(), 
+      cols[3].getV(), 
+      microsToISOString_(cols[4].getV()), 
+      cols[5].getV(), 
+      cols[6].getV(), 
+      cols[7].getV(), 
+      cols[8].getV()  
+    ];
+    resultValues.push(processedRow);
+  }
+  
+  console.log(`Found ${resultValues.length - 1} instances of internal files shared externally.`);
+  return resultValues;
+}
+
+
+
+
+/**
+ * Analyzes the age of files based on their last modified time and groups them 
+ * into age buckets, counting the total files and specific DCL labels per bucket.
+ * Includes a Grand Total row at the bottom.
+ */
+function countFilesByAgeAndDCL() {
+  const query = `
+    WITH FileData AS (
+      SELECT
+        t.id,
+        TIMESTAMP_DIFF(CURRENT_TIMESTAMP(), t.last_modified_time_micros, DAY) AS age_days,
+        IFNULL(fv.selection_value.display_name, 'NULL_VALUE') AS dcl_label
+      FROM
+        \`${PROJECT_ID}.${DATASET_ID}.${TABLE_ID}\` AS t
+      LEFT JOIN UNNEST(t.applied_labels) AS l
+      LEFT JOIN UNNEST(l.field_values) AS fv
+      WHERE t.mime_type NOT IN ('application/vnd.google-apps.folder', 'application/vnd.google-apps.shortcut')
+      AND t.trashed = FALSE
+    ),
+    BucketedData AS (
+      SELECT
+        id,
+        CASE
+          WHEN age_days <= 30 THEN 'Last 30 Days'
+          WHEN age_days <= 90 THEN '30 - 90 Days'
+          WHEN age_days <= 180 THEN '90 - 180 Days'
+          WHEN age_days <= 365 THEN '180 Days - 1 Year'
+          WHEN age_days <= 730 THEN '1 - 2 Years'
+          WHEN age_days <= 1095 THEN '2 - 3 Years'
+          ELSE '3+ Years'
+        END AS Age_Bucket,
+        age_days,
+        dcl_label
+      FROM FileData
+    )
+    SELECT
+      Age_Bucket,
+      COUNT(DISTINCT id) AS Total_Files,
+      COUNT(DISTINCT CASE WHEN dcl_label = '${LABEL_S1}' THEN id END) AS S1_Count,
+      COUNT(DISTINCT CASE WHEN dcl_label = '${LABEL_S2}' THEN id END) AS S2_Count,
+      COUNT(DISTINCT CASE WHEN dcl_label = '${LABEL_S3}' THEN id END) AS S3_Count,
+      COUNT(DISTINCT CASE WHEN dcl_label = '${LABEL_S4}' THEN id END) AS S4_Count
+    FROM BucketedData
+    GROUP BY Age_Bucket
+    ORDER BY MIN(age_days) ASC
+  `;
+
+  const queryResultRows = runQuery_(query); 
+  const header = ["Age Bucket", "Total Files", LABEL_S1, LABEL_S2, LABEL_S3, LABEL_S4];
+  
+  if (!queryResultRows) {
+    console.log("No data returned from age query.");
+    return [header];
+  }
+
+  const resultValues = [];
+  resultValues.push(header);
+
+  // Initialize tracking variables for the totals
+  let grandTotalFiles = 0;
+  let grandTotalS1 = 0;
+  let grandTotalS2 = 0;
+  let grandTotalS3 = 0;
+  let grandTotalS4 = 0;
+
+  for (const row of queryResultRows) {
+    const cols = row.getF();
+    
+    // Parse the data safely
+    const bucketName = cols[0].getV();
+    const totalFiles = parseInt(cols[1].getV(), 10) || 0;
+    const s1 = parseInt(cols[2].getV(), 10) || 0;
+    const s2 = parseInt(cols[3].getV(), 10) || 0;
+    const s3 = parseInt(cols[4].getV(), 10) || 0;
+    const s4 = parseInt(cols[5].getV(), 10) || 0;
+    
+    // Push the standard row
+    resultValues.push([bucketName, totalFiles, s1, s2, s3, s4]);
+    
+    // Accumulate the totals
+    grandTotalFiles += totalFiles;
+    grandTotalS1 += s1;
+    grandTotalS2 += s2;
+    grandTotalS3 += s3;
+    grandTotalS4 += s4;
+  }
+
+  // Push the final Grand Total row
+  resultValues.push(["GRAND TOTAL", grandTotalFiles, grandTotalS1, grandTotalS2, grandTotalS3, grandTotalS4]);
+
+  console.log(`Returning File Age Analysis with ${resultValues.length - 2} buckets and a totals row.`);
   return resultValues;
 }

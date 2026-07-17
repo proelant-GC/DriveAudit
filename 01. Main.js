@@ -17,9 +17,8 @@ function showEmailPermissionPrompt() {
         if (!sheet) {
           sheet = ssheet.insertSheet(emailAddress);
         }
-        sheet.clearContents();
-        sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
         
+        safeWriteToSheet(sheet, results);
         processLargeSheet(sheet); 
         logAction(`SUCCESS | Function: showEmailPermissionPrompt | Param: ${emailAddress} | Records: ${results.length}`);
         csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -51,9 +50,8 @@ function showDomainPermissionPrompt() {
       if (!sheet) {
         sheet = ssheet.insertSheet(domain);
       }
-      sheet.clearContents();
-      sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-      
+
+      safeWriteToSheet(sheet, results);
       processLargeSheet(sheet); 
       logAction(`SUCCESS | Function: showDomainPermissionPrompt | Param: ${domain} | Records: ${results.length}`);
       csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -83,9 +81,8 @@ function showEmailOwnedPrompt() {
         if (!sheet) {
           sheet = ssheet.insertSheet(emailAddress);
         }
-        sheet.clearContents();
-        sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-        
+
+        safeWriteToSheet(sheet, results);
         processLargeSheet(sheet); 
         logAction(`SUCCESS | Function: showEmailOwnedPrompt | Param: ${emailAddress} | Records: ${results.length}`);
         csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -113,9 +110,8 @@ function startUpdateCountDCL() {
     if (!sheet) {
       sheet = ssheet.insertSheet('DCL');
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
     logAction(`SUCCESS | Function: startUpdateCountDCL | Param: N/A | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -139,9 +135,8 @@ function startCountNullDCL() {
     if (!sheet) {
       sheet = ssheet.insertSheet('DCL NULL');
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
     logAction(`SUCCESS | Function: startCountNullDCL | Param: N/A | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -165,9 +160,8 @@ function startAllSharedList() {
     if (!sheet) {
       sheet = ssheet.insertSheet('_Shared With');
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
     logAction(`SUCCESS | Function: startAllSharedList | Param: N/A | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -184,21 +178,21 @@ function startAllExtSharedList() {
   
   try {
     csheet.toast('Starting retrieval of all unique external sharees ... please wait', "Notification", 5);
-    const results = listUniqueExtPermissions(INTERNAL_DOMAINS);
+    const excludedDomains = getExcludedDomains(); // Fetches Internal + Trusted Domains
+    const results = listUniqueExtPermissions(excludedDomains);
     csheet.toast(`Found ${results.length} unique entries. Starting export ... please wait`, "Notification", 5);
     
     let sheet = ssheet.getSheetByName('_Shared With Externally');
     if (!sheet) {
       sheet = ssheet.insertSheet('_Shared With Externally');
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
-    logAction(`SUCCESS | Function: startAllExtSharedList | Param: Internal Domains Excluded | Records: ${results.length}`);
+    logAction(`SUCCESS | Function: startAllExtSharedList | Param: Excluded Domains Applied | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
   } catch (error) {
-    logAction(`ERROR | Function: startAllExtSharedList | Param: Internal Domains Excluded | Details: ${error.message}`);
+    logAction(`ERROR | Function: startAllExtSharedList | Param: Excluded Domains Applied | Details: ${error.message}`);
     ui.alert('An error occurred during execution. Check the Logs tab for details.');
   }
 }
@@ -217,9 +211,8 @@ function startAllDCLDomainsSharedList() {
     if (!sheet) {
       sheet = ssheet.insertSheet('_DCL per Domains shared With');
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
     logAction(`SUCCESS | Function: startAllDCLDomainsSharedList | Param: N/A | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -270,9 +263,8 @@ function showsearchdomainforDCLPrompt() {
     if (!sheet) {
       sheet = ssheet.insertSheet(sheetName);
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
     logAction(`SUCCESS | Function: showsearchdomainforDCLPrompt | Params: ${domain}, ${dclLabel} | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -294,20 +286,19 @@ function runExternalSharesReportWithPrompt() {
 
   if (domainResponse.getSelectedButton() !== ui.Button.OK || !domainResponse.getResponseText()) return;
   const domain = domainResponse.getResponseText().trim();
-  const internalDomains = INTERNAL_DOMAINS;
+  const excludedDomains = getExcludedDomains(); // Fetches Internal + Trusted Domains
   
   try {
     csheet.toast(`Searching for files shared with ${domain} that also have external permissions.`, 'Report started', 5);
-    const results = getFilesByDomainWithExternalShares(domain, internalDomains);
+    const results = getFilesByDomainWithExternalShares(domain, excludedDomains);
 
     if (results && results.length > 1) {
       let sheet = ssheet.getSheetByName(`External Shares Report - ${domain}`);
       if (!sheet) {
         sheet = ssheet.insertSheet(`External Shares Report - ${domain}`);
       }
-      sheet.clearContents();
-      sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-      
+
+      safeWriteToSheet(sheet, results);
       processLargeSheet(sheet); 
       logAction(`SUCCESS | Function: runExternalSharesReportWithPrompt | Param: ${domain} | Records: ${results.length}`);
       csheet.toast(`Found ${results.length} records. Added to sheet ${sheet.getName()}.`, 'Report Complete', 5);
@@ -328,21 +319,21 @@ function startAllDomainsSharedList() {
   
   try {
     csheet.toast('Starting retrieval of all unique domains shared with ... please wait', "Notification", 5);
-    const results = listUniqueDomainsSharedWith();
+    const excludedDomains = getExcludedDomains(); // Fetches Internal + Trusted Domains
+    const results = listUniqueDomainsSharedWith(excludedDomains);
     csheet.toast(`Found ${results.length} unique entries. Starting export ... please wait`, "Notification", 5);
     
     let sheet = ssheet.getSheetByName('_Domains shared With');
     if (!sheet) {
       sheet = ssheet.insertSheet('_Domains shared With');
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
-    logAction(`SUCCESS | Function: startAllDomainsSharedList | Param: N/A | Records: ${results.length}`);
+    logAction(`SUCCESS | Function: startAllDomainsSharedList | Param: Excluded Domains Applied | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
   } catch (error) {
-    logAction(`ERROR | Function: startAllDomainsSharedList | Param: N/A | Details: ${error.message}`);
+    logAction(`ERROR | Function: startAllDomainsSharedList | Param: Excluded Domains Applied | Details: ${error.message}`);
     ui.alert('An error occurred during execution. Check the Logs tab for details.');
   }
 }
@@ -361,9 +352,8 @@ function startAllPublicList() {
     if (!sheet) {
       sheet = ssheet.insertSheet('_Files shared public via LINK');
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
     logAction(`SUCCESS | Function: startAllPublicList | Param: N/A | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -387,9 +377,8 @@ function startAllDomainList() {
     if (!sheet) {
       sheet = ssheet.insertSheet('_Files shared domain via LINK');
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
     logAction(`SUCCESS | Function: startAllDomainList | Param: N/A | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
@@ -406,21 +395,120 @@ function startListImpact() {
   
   try {
     csheet.toast('Starting retrieval of files with S3 - Internal but shared externally... please wait', "Notification", 5);
-    const results = findInternalFilesSharedExternally();
+    const excludedDomains = getExcludedDomains(); // Fetches Internal + Trusted Domains
+    const results = findInternalFilesSharedExternally(excludedDomains);
     csheet.toast(`Found ${results.length} unique entries. Starting export ... please wait`, "Notification", 5);
     
     let sheet = ssheet.getSheetByName('_Files S3 Externally Shared');
     if (!sheet) {
       sheet = ssheet.insertSheet('_Files S3 Externally Shared');
     }
-    sheet.clearContents();
-    sheet.getRange(1, 1, results.length, results[0].length).setValues(results);
-    
+
+    safeWriteToSheet(sheet, results);
     processLargeSheet(sheet); 
-    logAction(`SUCCESS | Function: startListImpact | Param: N/A | Records: ${results.length}`);
+    logAction(`SUCCESS | Function: startListImpact | Param: Excluded Domains Applied | Records: ${results.length}`);
     csheet.toast('Export to tab in sheet complete', "Notification", 5);
   } catch (error) {
-    logAction(`ERROR | Function: startListImpact | Param: N/A | Details: ${error.message}`);
+    logAction(`ERROR | Function: startListImpact | Param: Excluded Domains Applied | Details: ${error.message}`);
     ui.alert('An error occurred during execution. Check the Logs tab for details.');
   }
+}
+
+function startListImpactS1() {
+  const ui = SpreadsheetApp.getUi();
+  const csheet = SpreadsheetApp.getActiveSpreadsheet();
+  const ssheet = SpreadsheetApp.openById(MASTER_SHEET_ID);
+  
+  try {
+    csheet.toast('Starting retrieval of files with S1  - Zeer Vertrouwelijk but shared externally... please wait', "Notification", 5);
+    const excludedDomains = getExcludedDomains(); // Fetches Internal + Trusted Domains
+    const results = findS1FilesSharedExternally(excludedDomains);
+    csheet.toast(`Found ${results.length} unique entries. Starting export ... please wait`, "Notification", 5);
+    
+    let sheet = ssheet.getSheetByName('_Files S1 Externally Shared');
+    if (!sheet) {
+      sheet = ssheet.insertSheet('_Files S1 Externally Shared');
+    }
+
+    safeWriteToSheet(sheet, results);
+    processLargeSheet(sheet); 
+    logAction(`SUCCESS | Function: startListImpactS1 | Param: Excluded Domains Applied | Records: ${results.length}`);
+    csheet.toast('Export to tab in sheet complete', "Notification", 5);
+  } catch (error) {
+    logAction(`ERROR | Function: startListImpactS1 | Param: Excluded Domains Applied | Details: ${error.message}`);
+    ui.alert('An error occurred during execution. Check the Logs tab for details.');
+  }
+}
+
+function startListImpactS2() {
+  const ui = SpreadsheetApp.getUi();
+  const csheet = SpreadsheetApp.getActiveSpreadsheet();
+  const ssheet = SpreadsheetApp.openById(MASTER_SHEET_ID);
+  
+  try {
+    csheet.toast('Starting retrieval of files with S2 - Vertrouwelijk but shared externally... please wait', "Notification", 5);
+    const excludedDomains = getExcludedDomains(); // Fetches Internal + Trusted Domains
+    const results = findS2FilesSharedExternally(excludedDomains);
+    csheet.toast(`Found ${results.length} unique entries. Starting export ... please wait`, "Notification", 5);
+    
+    let sheet = ssheet.getSheetByName('_Files S2 Externally Shared');
+    if (!sheet) {
+      sheet = ssheet.insertSheet('_Files S2 Externally Shared');
+    }
+
+    safeWriteToSheet(sheet, results);
+    processLargeSheet(sheet); 
+    logAction(`SUCCESS | Function: startListImpactS2 | Param: Excluded Domains Applied | Records: ${results.length}`);
+    csheet.toast('Export to tab in sheet complete', "Notification", 5);
+  } catch (error) {
+    logAction(`ERROR | Function: startListImpactS2 | Param: Excluded Domains Applied | Details: ${error.message}`);
+    ui.alert('An error occurred during execution. Check the Logs tab for details.');
+  }
+}
+
+function startAgeAnalysis() {
+  const ui = SpreadsheetApp.getUi();
+  const csheet = SpreadsheetApp.getActiveSpreadsheet();
+  const ssheet = SpreadsheetApp.openById(MASTER_SHEET_ID);
+  
+  try {
+    csheet.toast('Starting retrieval of file age analysis ... please wait', "Notification", 5);
+    const results = countFilesByAgeAndDCL();
+    csheet.toast(`Found ${results.length - 1} age buckets. Starting export ... please wait`, "Notification", 5);
+    
+    let sheet = ssheet.getSheetByName('_File Age Analysis');
+    if (!sheet) {
+      sheet = ssheet.insertSheet('_File Age Analysis');
+    }
+
+    safeWriteToSheet(sheet, results);
+    processLargeSheet(sheet); 
+    logAction(`SUCCESS | Function: startAgeAnalysis | Param: N/A | Records: ${results.length - 1}`);
+    csheet.toast('Export to tab in sheet complete', "Notification", 5);
+  } catch (error) {
+    logAction(`ERROR | Function: startAgeAnalysis | Param: N/A | Details: ${error.message}`);
+    ui.alert('An error occurred during execution. Check the Logs tab for details.');
+  }
+}
+
+/**
+ * Safely writes array data to a sheet.
+ * Prevents "Out of Bounds" crashes by automatically adding rows/columns if needed.
+ */
+function safeWriteToSheet(sheet, results) {
+  if (!results || results.length === 0) return;
+  
+  const neededRows = results.length;
+  const neededCols = results[0].length;
+  
+  if (sheet.getMaxRows() < neededRows) {
+    sheet.insertRowsAfter(sheet.getMaxRows(), neededRows - sheet.getMaxRows());
+  }
+  
+  if (sheet.getMaxColumns() < neededCols) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), neededCols - sheet.getMaxColumns());
+  }
+  
+  sheet.clearContents();
+  sheet.getRange(1, 1, neededRows, neededCols).setValues(results);
 }

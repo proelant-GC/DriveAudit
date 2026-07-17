@@ -3,12 +3,13 @@ const PROJECT_ID = 'gws-drive-inventory-491810';
 const DATASET_ID = 'gws_drive_inventory'; 
 const TABLE_ID = 'inventory';  
 const DLP_RULES_MAX_PROCESS_DATE = "2026-01-01"; 
-const DLP_RULE_PREFIX = "DP"; // ADDED: Prefix used to filter DLP rules in logs
+const DLP_RULE_PREFIX = "DP"; 
 const LABEL_S1 = "S1 - Zeer Vertrouwelijk";
 const LABEL_S2 = "S2 - Vertrouwelijk";
 const LABEL_S3 = "S3 - Intern";
 const LABEL_S4 = "S4 - Publiek";
 const INTERNAL_DOMAINS = ["laurens.nl","thuiszorgrotterdam.nl","dignusfriends.nl","laurenshoreca.nl","sv.laurens.nl"];
+const TD_SHEET_NAME = "TrustedDomains"; // ADDED: Global parameter for the Trusted Domains sheet
 const START_TIME = new Date().getTime();
 const MAX_RUNTIME_MS = 25 * 60 * 1000; 
 const FONT_FAMILY = 'Roboto Mono';
@@ -30,6 +31,7 @@ function onOpen() {
         .addItem('📤 External Users shared with', 'startAllExtSharedList')
         .addItem('🏢 Unique domains shared with', 'startAllDomainsSharedList')
         .addItem('🏷️ Data Classification per Unique domain', 'startAllDCLDomainsSharedList')
+        .addItem('⏳ File Age & DCL Analysis', 'startAgeAnalysis')
       )
     .addSubMenu(
       ui.createMenu('🏷️ Data Classification Labels')
@@ -43,6 +45,12 @@ function onOpen() {
         .addItem('🔓 List all public link shared files', 'startAllPublicList')
         .addItem('🔗 List all domain link shared files', 'startAllDomainList')
         .addItem('☁️ List all S3 files shared externally', 'startListImpact')
+        .addItem('☁️ List all S2 files shared externally', 'startListImpactS2')
+        .addItem('☁️ List all S1 files shared externally', 'startListImpactS1')
+    )
+    .addSubMenu(
+      ui.createMenu('📄 Automated Reports')
+        .addItem('📑 Generate Executive Summary (Doc)', 'generateExecutiveSummary')
     )
     .addSubMenu(
       ui.createMenu('🛠️ Tools')

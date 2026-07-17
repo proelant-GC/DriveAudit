@@ -57,8 +57,6 @@ function applyManualBanding(sheet, startRow, batchSize, lastCol) {
 
 /**
  * Central Helper function to run a BigQuery query and wait for completion.
- * @param {string} query - The SQL query string.
- * @returns {Array} An array of row objects from the query result.
  */
 function runQuery_(query) {
   const options = { query: query, useLegacySql: false };
@@ -77,8 +75,6 @@ function runQuery_(query) {
 
 /**
  * Converts a microsecond timestamp string to a full ISO 8601 date string.
- * @param {string} micros - The timestamp in microseconds as a string.
- * @returns {string} The formatted ISO date string (e.g., "2023-10-27T10:00:00.000Z").
  */
 function microsToISOString_(micros) {
   if (!micros) {
@@ -86,4 +82,27 @@ function microsToISOString_(micros) {
   }
   const millis = Number(micros) / 1000;
   return new Date(millis).toISOString();
+}
+
+/**
+ * Fetches domains from the TrustedDomains sheet and combines them with INTERNAL_DOMAINS.
+ * Returns a deduplicated array of all domains that should be excluded from external reports.
+ */
+function getExcludedDomains() {
+  const ss = SpreadsheetApp.openById(MASTER_SHEET_ID);
+  const sheet = ss.getSheetByName(TD_SHEET_NAME);
+  let trustedDomains = [];
+  
+  if (sheet) {
+    const lastRow = sheet.getLastRow();
+    // Assuming Row 1 is a header. Only fetch if there's data in Row 2+
+    if (lastRow > 1) {
+      const data = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      trustedDomains = data.map(r => r[0].toString().trim().toLowerCase()).filter(String);
+    }
+  }
+  
+  // Combine internal and trusted domains, then use Set to remove any accidental duplicates
+  const combined = [...INTERNAL_DOMAINS, ...trustedDomains];
+  return [...new Set(combined)];
 }
